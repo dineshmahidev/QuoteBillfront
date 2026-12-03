@@ -2087,6 +2087,10 @@
   body * {
     visibility: hidden;
   }
+  .edu-shell,
+  .edu-backdrop-stripes {
+    display: none !important;
+  }
   .pdf-a4-sheet,
   .pdf-a4-sheet * {
     visibility: visible;
