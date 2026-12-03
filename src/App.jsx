@@ -66,9 +66,9 @@ export default function App() {
   const [currentUser, setCurrentUser] = useState(() => {
     try {
       const saved = localStorage.getItem(STORAGE_USER);
-      return saved ? JSON.parse(saved) : DEFAULT_USERS[0];
+      return saved ? JSON.parse(saved) : null;
     } catch {
-      return DEFAULT_USERS[0];
+      return null;
     }
   });
 
