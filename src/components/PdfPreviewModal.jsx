@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { X, Printer, Download, Building2 } from 'lucide-react';
 import {
   QUOTATION_TEMPLATES,
@@ -15,17 +15,67 @@ export default function PdfPreviewModal({ preview, onClose }) {
     : preview.settings.billingTemplate;
 
   const [activeTplId, setActiveTplId] = useState(initialTplId);
+  const [downloading, setDownloading] = useState(false);
+  const sheetRef = useRef(null);
+  const busyRef = useRef(false);
 
-  useEffect(() => {
-    if (preview.autoPrint) {
-      const timer = setTimeout(() => window.print(), 250);
-      return () => clearTimeout(timer);
-    }
-    return undefined;
-  }, [preview.autoPrint]);
   const tpl = templates.find((t) => t.id === activeTplId) || templates[0];
   const cfg = preview.settings;
   const doc = preview.data;
+
+  const downloadPdf = useCallback(async () => {
+    const el = sheetRef.current;
+    if (!el || busyRef.current) return;
+    busyRef.current = true;
+    setDownloading(true);
+    const prevRadius = el.style.borderRadius;
+    const prevShadow = el.style.boxShadow;
+    const prevMinHeight = el.style.minHeight;
+    el.style.borderRadius = '0';
+    el.style.boxShadow = 'none';
+    el.style.minHeight = 'auto';
+    try {
+      const { default: html2pdf } = await import('html2pdf.js');
+      const safeId = String(doc.id || 'document').replace(/[\\/:*?"<>|]/g, '-');
+      await html2pdf()
+        .set({
+          margin: 0,
+          filename: `${isQuote ? 'Quotation' : 'Invoice'}-${safeId}.pdf`,
+          image: { type: 'jpeg', quality: 0.98 },
+          html2canvas: {
+            scale: 2,
+            useCORS: true,
+            backgroundColor: '#ffffff',
+            scrollY: 0,
+            windowWidth: el.scrollWidth,
+          },
+          jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+          pagebreak: {
+            mode: ['css', 'legacy'],
+            avoid: ['tr', '.pdf-totals-wrap', '.pdf-footer'],
+          },
+        })
+        .from(el)
+        .save();
+    } catch (err) {
+      console.error('PDF download failed', err);
+      window.alert('PDF download failed. Please try again.');
+    } finally {
+      el.style.borderRadius = prevRadius;
+      el.style.boxShadow = prevShadow;
+      el.style.minHeight = prevMinHeight;
+      busyRef.current = false;
+      setDownloading(false);
+    }
+  }, [doc.id, isQuote]);
+
+  useEffect(() => {
+    if (preview.autoPrint) {
+      const timer = setTimeout(() => downloadPdf(), 400);
+      return () => clearTimeout(timer);
+    }
+    return undefined;
+  }, [preview.autoPrint, downloadPdf]);
 
   const hasLineItems = isQuote || (Array.isArray(doc.items) && doc.items.length > 0);
   const totals = hasLineItems
@@ -63,9 +113,14 @@ export default function PdfPreviewModal({ preview, onClose }) {
           </div>
 
           <div className="pdf-toolbar-actions">
-            <button type="button" className="qb-primary-btn" onClick={() => window.print()}>
+            <button
+              type="button"
+              className="qb-primary-btn"
+              onClick={downloadPdf}
+              disabled={downloading}
+            >
               <Download size={14} />
-              <span>Download PDF</span>
+              <span>{downloading ? 'Generating...' : 'Download PDF'}</span>
             </button>
             <button type="button" className="subject-dropdown-btn" onClick={() => window.print()}>
               <Printer size={14} />
@@ -79,7 +134,7 @@ export default function PdfPreviewModal({ preview, onClose }) {
 
         {/* Printable A4 Sheet */}
         <div className="pdf-sheet-scroll">
-          <div className="pdf-a4-sheet" style={{ background: tpl.bg }}>
+          <div className="pdf-a4-sheet" ref={sheetRef} style={{ background: tpl.bg }}>
             {/* Top Header */}
             <div
               className="pdf-doc-header"

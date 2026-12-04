@@ -1910,6 +1910,9 @@
   overflow: hidden;
   box-shadow: 0 10px 28px rgba(0, 0, 0, 0.12);
   color: #14161b;
+  width: 210mm;
+  min-height: 297mm;
+  margin: 0 auto;
 }
 
 .pdf-doc-header {
@@ -2117,6 +2120,8 @@
     left: 0;
     top: 0;
     width: 100%;
+    min-height: auto;
+    margin: 0;
     box-shadow: none;
     border-radius: 0;
   }
